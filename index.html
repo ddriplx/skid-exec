@@ -3213,6 +3213,18 @@ function showDevIndicator() {
         indicator.classList.remove('show');
     }, 2000);
 }
+  
+  const titlebar = document.querySelector(".titlebar");
+
+titlebar.addEventListener("mousedown", (event) => {
+    if (event.button !== 0) return;
+
+    if (event.target.closest("button, nav, input, textarea, a")) {
+        return;
+    }
+
+    window.chrome.webview.postMessage("drag");
+});
 
 // Listen for dev indicator trigger from C#
 window.chrome.webview.addEventListener('message', (event) => {
