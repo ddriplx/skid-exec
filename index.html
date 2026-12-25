@@ -2730,15 +2730,33 @@ $('#checkUpdatesBtn').addEventListener('click', function(){
 });
 
 /* ============================================================
-   SCRIPT HUB — robloxscripts.com API (free, no key, CORS open)
+   SCRIPT HUB — ScriptBlox API
 ============================================================ */
-const API = 'https://robloxscripts.com/api/v1';
-async function apiErrorMessage(res){
-  if(res.status === 429) return 'Rate limited (~60 req/min per IP) — wait a moment and retry.';
-  if(res.status === 503) return 'robloxscripts.com API is temporarily disabled by the site operator.';
-  try{ const j = await res.json(); return j.error || `API error ${res.status}`; }
-  catch(e){ return `API error ${res.status}`; }
+const SB_API = 'https://scriptblox.com/api';
+
+function normalizeScriptBlox(s) {
+  const game = s.game || {};
+  const rawImg = s.image || game.imageUrl || '';
+  const image = rawImg
+    ? (rawImg.startsWith('http') ? rawImg : `https://scriptblox.com${rawImg}`)
+    : '';
+  return {
+    title: s.title || 'Untitled',
+    image,
+    script: s.script || '',
+    rawScriptUrl: '',
+    description: s.description || s.features || '',
+    views: s.views ?? 0,
+    likes: s.likes ?? 0,
+    key: Boolean(s.key),
+    accessType: s.scriptType === 'paid' ? 'paid' : 'free',
+    price: s.price ?? null,
+    createdAt: s.createdAt || '',
+    game: { name: game.name || (s.isUniversal ? 'Universal' : ''), iconUrl: '' },
+    author: { username: s.owner?.username || 'ScriptBlox', verified: Boolean(s.verified) },
+  };
 }
+
 const hubState = {
   loadedOnce:false, page:1, loading:false, done:false,
   mode:'trending', query:'', seq:0,
@@ -2759,7 +2777,7 @@ function makeCard(script, big){
   const game = script.game || {};
   const img = script.image || game.iconUrl || '';
   card.innerHTML = `
-    ${img?`<img class="thumb" src="${esc(img)}" alt="" loading="lazy" crossorigin="anonymous" onerror="this.remove()" />`:''}
+    ${img?`<img class="thumb" src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()" />`:''}
     <div class="overlay"></div>
     <div class="card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></div>
     <div class="card-body">
@@ -2779,23 +2797,24 @@ function appendCards(scripts, container, big){
 }
 
 async function fetchScripts(page, q, mode){
-  const params = new URLSearchParams({ page: String(page), limit: '24' });
-  if(q) params.set('q', q);
-  params.set('sort', (mode==='latest' || q) ? 'newest' : 'trending');
-  const res = await fetch(`${API}/scripts?${params}`);
-  if(!res.ok) throw new Error(await apiErrorMessage(res));
+  const url = q
+    ? `${SB_API}/script/search?q=${encodeURIComponent(q)}&page=${page}&max=24`
+    : mode === 'latest'
+      ? `${SB_API}/script/fetch?page=${page}&max=24`
+      : `${SB_API}/script/trending?page=${page}&max=24`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error(`ScriptBlox error ${res.status}`);
   const json = await res.json();
-  return json.data || [];
+  return (json?.result?.scripts || []).map(normalizeScriptBlox);
 }
 
 async function loadFeatured(){
   try{
-    const params = new URLSearchParams({ page:'1', limit:'3', sort:'trending' });
-    const res = await fetch(`${API}/scripts?${params}`);
-    if(!res.ok) throw new Error(await apiErrorMessage(res));
+    const res = await fetch(`${SB_API}/script/trending?page=1&max=3`);
+    if(!res.ok) throw new Error(`ScriptBlox error ${res.status}`);
     const json = await res.json();
     featuredGrid.innerHTML = '';
-    appendCards(json.data || [], featuredGrid, true);
+    appendCards((json?.result?.scripts || []).map(normalizeScriptBlox), featuredGrid, true);
   }catch(e){
     featuredGrid.innerHTML = `<div style="color:var(--text-faint);font-size:12px;">${esc(e.message||'Could not load featured scripts.')}</div>`;
   }
@@ -2806,7 +2825,6 @@ async function loadMore(){
   hubState.loading = true;
   const mySeq = hubState.seq;
   sentinel.innerHTML = '<div class="spinner"></div>';
-  // skeletons
   const skels = [];
   for(let i=0;i<4;i++){ const sk=document.createElement('div'); sk.className='skeleton'; hubGrid.appendChild(sk); skels.push(sk); }
   try{
@@ -2847,7 +2865,6 @@ function initHub(){
   io.observe(sentinel);
 }
 
-/* search */
 let searchTimer;
 $('#hubSearchInput').addEventListener('input', e=>{
   clearTimeout(searchTimer);
@@ -2858,7 +2875,6 @@ $('#hubSearchInput').addEventListener('input', e=>{
     resetHub();
   }, 450);
 });
-/* CJK IME safe enter */
 $('#hubSearchInput').addEventListener('keydown', e=>{
   if(e.key==='Enter' && !(e.nativeEvent?e.nativeEvent.isComposing:e.isComposing) && e.keyCode!==229){
     clearTimeout(searchTimer);
@@ -2875,7 +2891,6 @@ $$('.seg button').forEach(b=>b.addEventListener('click', ()=>{
   resetHub();
 }));
 
-/* ---------- Modal ---------- */
 let modalScript = null;
 function openModal(script){
   modalScript = script;
@@ -2937,8 +2952,7 @@ $('#modalEditorBtn').addEventListener('click', async ()=>{
   closeModal();
   goPage('editor');
 });
-  // Native WinForms window dragging through WebView2.
-// The brand and unused titlebar space are draggable; buttons/navigation remain clickable.
+
 (() => {
   const titlebar = document.querySelector('.titlebar');
   if (!titlebar || !window.chrome?.webview) return;
@@ -2982,10 +2996,11 @@ document.getElementById("maximize").addEventListener("click", () => {
 document.getElementById("close").addEventListener("click", () => {
     window.chrome.webview.postMessage("close");
 });
-  document.getElementById("open").addEventListener("click", () => {
+document.getElementById("open").addEventListener("click", () => {
     window.chrome.webview.postMessage("open");
 });
-  function loadScript(code)
+
+function loadScript(code)
 {
     codeInput.value = code;
 
@@ -3001,7 +3016,7 @@ function getEditorText() {
     const sc = activeScript();
     return sc ? sc.code : "";
 }
-  function clearEditor() {
+function clearEditor() {
     codeInput.value = "";
 
     const sc = activeScript();
@@ -3012,7 +3027,6 @@ function getEditorText() {
     renderEditor();
     updateCaret();
 }
-
 /* ---------- init ---------- */
 codeInput.value = DEFAULT_CODE;
 renderTabs();
