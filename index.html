@@ -2736,9 +2736,9 @@ const SB_API = 'https://scriptblox.com/api';
 
 function normalizeScriptBlox(s) {
   const game = s.game || {};
-  const rawImg = s.image || game.imageUrl || '';
+  const rawImg = s.image || game.imageUrl || s.thumbnail || '';
   const image = rawImg
-    ? (rawImg.startsWith('http') ? rawImg : `https://scriptblox.com${rawImg}`)
+    ? (rawImg.startsWith('http') ? rawImg : `https://scriptblox.com${rawImg.startsWith('/') ? '' : '/'}${rawImg}`)
     : '';
   return {
     title: s.title || 'Untitled',
@@ -2756,7 +2756,7 @@ function normalizeScriptBlox(s) {
     author: { username: s.owner?.username || 'ScriptBlox', verified: Boolean(s.verified) },
   };
 }
-
+  
 const hubState = {
   loadedOnce:false, page:1, loading:false, done:false,
   mode:'trending', query:'', seq:0,
@@ -2895,10 +2895,24 @@ let modalScript = null;
 function openModal(script){
   modalScript = script;
   const game = script.game || {};
+  const hero = $('.modal-hero');
   const modalImg = $('#modalImg');
-  modalImg.style.display = '';
-  modalImg.onerror = ()=>{ modalImg.style.display = 'none'; };
-  modalImg.src = script.image || game.iconUrl || '';
+  const src = script.image || game.iconUrl || '';
+
+  if (src) {
+    modalImg.style.display = '';
+    if (hero) hero.style.display = '';
+    modalImg.onerror = () => {
+      modalImg.style.display = 'none';
+      if (hero) hero.style.display = 'none';
+    };
+    modalImg.src = src;
+  } else {
+    modalImg.removeAttribute('src');
+    modalImg.style.display = 'none';
+    if (hero) hero.style.display = 'none';
+  }
+
   $('#modalTitle').textContent = decodeEntities(script.title || 'Untitled');
   const views = (script.views ?? 0).toLocaleString();
   const likes = (script.likes ?? 0).toLocaleString();
@@ -2921,11 +2935,7 @@ function openModal(script){
   $('#modalDesc').textContent = decodeEntities(script.description || 'No description provided.');
   $('#modalBackdrop').classList.add('open');
 }
-function closeModal(){ $('#modalBackdrop').classList.remove('open'); }
-$('#modalClose').addEventListener('click', closeModal);
-$('#modalBackdrop').addEventListener('click', e=>{ if(e.target===e.currentTarget) closeModal(); });
-document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
-
+  
 async function getScriptSource(script){
   if(script.script) return script.script;
   if(script.rawScriptUrl){
