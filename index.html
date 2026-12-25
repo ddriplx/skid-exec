@@ -1,12 +1,65 @@
 <!DOCTYPE html>
-<html lang="en" class="bg">
+<html lang="en" class="bg" data-theme="obsidian" data-surface-style="solid" data-border-style="hairline" data-backdrop="none" data-ui-font="system" data-density="default" data-grid-texture="on" data-accent-glow="on">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Titan</title>
+<script>
+(() => {
+  const root = document.documentElement;
+  const themes = ['obsidian', 'cyber-neon', 'frosted-glass', 'mica-stealth', 'crimson-core'];
+  const choices = {
+    surfaceStyle: ['solid', 'glass', 'elevated'],
+    borderStyle: ['hairline', 'glow-stroke', 'none'],
+    backdropMode: ['none', 'mesh', 'grid', 'scanlines', 'custom'],
+    uiFont: ['system', 'inter', 'mono'],
+    density: ['compact', 'default', 'spacious'],
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem('titan_appearance_v1') || '{}');
+    root.dataset.theme = themes.includes(saved.theme) ? saved.theme : 'obsidian';
+    Object.entries(choices).forEach(([key, values]) => {
+      const dataKey = key === 'backdropMode' ? 'backdrop' : key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
+      if (values.includes(saved[key])) root.dataset[dataKey] = saved[key];
+    });
+    const translucentShell = (saved.backdropMode && saved.backdropMode !== 'none') || saved.surfaceStyle === 'glass';
+    root.style.setProperty('--window-alpha', translucentShell ? '.84' : saved.gridTexture === false ? '1' : '.96');
+    if (/^#[0-9a-f]{6}$/i.test(saved.accentColor || '')) {
+      const hex = saved.accentColor.slice(1);
+      const rgb = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16));
+      const luminance = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000;
+      root.style.setProperty('--accent', saved.accentColor);
+      root.style.setProperty('--accent-rgb', rgb.join(','));
+      root.style.setProperty('--accent-contrast', luminance > 155 ? '#081016' : '#ffffff');
+    }
+    const ranges = {
+      glowIntensity: ['--glow-strength', 0, 100, '%'],
+      cardBlur: ['--card-blur', 0, 24, 'px'],
+      cornerRadius: ['--radius', 0, 20, 'px'],
+      borderOpacity: ['--border-opacity', 0, 100, '%'],
+      backdropDimness: ['--backdrop-dimness', 0, 100, '%'],
+      backdropBlur: ['--backdrop-blur', 0, 24, 'px'],
+    };
+    Object.entries(ranges).forEach(([key, [property, min, max, unit]]) => {
+      if (!Number.isFinite(saved[key])) return;
+      const value = Math.max(min, Math.min(max, saved[key]));
+      root.style.setProperty(property, unit === '%' ? String(value / 100) : `${value}${unit}`);
+    });
+    root.classList.toggle('reduce-motion', saved.reduceMotion === true);
+    if (saved.accentGlow === false) root.dataset.accentGlow = 'off';
+    if (saved.gridTexture === false) root.dataset.gridTexture = 'off';
+    if (saved.syncEditor === true) root.dataset.syncEditor = 'on';
+    if (saved.wallpaperUrl && (/^https:\/\//i.test(saved.wallpaperUrl) || /^data:image\//i.test(saved.wallpaperUrl))) {
+      root.style.setProperty('--wallpaper-image', `url("${saved.wallpaperUrl.replace(/["\\\n\r]/g, '\\$&')}")`);
+    }
+  } catch (_) {
+    root.dataset.theme = 'obsidian';
+  }
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Quicksand:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#0a0a0a;
@@ -20,12 +73,42 @@
     --text-dim:#8a8a8a;
     --text-faint:#5c5c5c;
     --accent:#5b6cff;
+    --accent-rgb:91,108,255;
+    --accent-contrast:#ffffff;
     --danger:#e05d44;
+    --bg-rgb:10,10,10;
+    --surface-rgb:22,22,22;
     --radius:14px;
+    --control-radius:var(--radius);
+    --card-radius:var(--radius);
     --font-ui:'Quicksand',system-ui,sans-serif;
     --font-code:'JetBrains Mono',monospace;
     --editor-font-size:13px;
+    --border-rgb:46,46,46;
+    --glow-strength:.45;
+    --card-blur:0px;
+    --border-opacity:.85;
+    --backdrop-dimness:.55;
+    --backdrop-blur:0px;
+    --wallpaper-image:none;
+    --density-gap:14px;
+    --window-alpha:.96;
+    --surface-alpha:.94;
+    --accent-shadow:0 0 0 rgba(var(--accent-rgb),0);
   }
+  :root[data-theme="cyber-neon"]{--bg:#070c12;--bg-rgb:7,12,18;--bg-2:#0b121b;--surface:#101b26;--surface-rgb:16,27,38;--surface-2:#152432;--surface-3:#1b2e3e;--border:#183343;--border-2:#225267;--border-rgb:34,82,103;--text:#e8f7ff;--text-dim:#9bb7c5;--text-faint:#688594;--accent:#55e6ff;--accent-rgb:85,230,255;--accent-contrast:#071217;--danger:#ff6b78;}
+  :root[data-theme="obsidian"]{--bg:#0a0a0a;--bg-rgb:10,10,10;--bg-2:#101010;--surface:#161616;--surface-rgb:22,22,22;--surface-2:#1c1c1c;--surface-3:#232323;--border:#242424;--border-2:#2e2e2e;--border-rgb:46,46,46;--text:#f5f5f5;--text-dim:#a0a0a0;--text-faint:#686868;--accent:#d8dde5;--accent-rgb:216,221,229;--accent-contrast:#111318;--danger:#e05d44;}
+  :root[data-theme="frosted-glass"]{--bg:#0b0d13;--bg-rgb:11,13,19;--bg-2:#10141d;--surface:#1a1e29;--surface-rgb:26,30,41;--surface-2:#222836;--surface-3:#293142;--border:#30394a;--border-2:#46536a;--border-rgb:70,83,106;--text:#eff3fa;--text-dim:#a5afc0;--text-faint:#6f7b8f;--accent:#9c8cff;--accent-rgb:156,140,255;--accent-contrast:#100d1d;--danger:#f07176;}
+  :root[data-theme="mica-stealth"]{--bg:#111316;--bg-rgb:17,19,22;--bg-2:#15181c;--surface:#1a1d21;--surface-rgb:26,29,33;--surface-2:#202429;--surface-3:#282d32;--border:#252a2f;--border-2:#343b42;--border-rgb:52,59,66;--text:#e6e8ea;--text-dim:#a0a5aa;--text-faint:#70767c;--accent:#aab8c4;--accent-rgb:170,184,196;--accent-contrast:#111518;--danger:#c66b62;}
+  :root[data-theme="crimson-core"]{--bg:#080708;--bg-rgb:8,7,8;--bg-2:#100c0d;--surface:#171112;--surface-rgb:23,17,18;--surface-2:#211718;--surface-3:#2c1d1f;--border:#382124;--border-2:#583036;--border-rgb:88,48,54;--text:#f8f0f0;--text-dim:#b7a2a4;--text-faint:#806c6e;--accent:#ff5364;--accent-rgb:255,83,100;--accent-contrast:#1b070a;--danger:#ff6b47;}
+  :root[data-surface-style="glass"]{--surface-alpha:.58;--window-alpha:.84;}
+  :root[data-surface-style="elevated"]{--surface-alpha:1;}
+  :root[data-density="compact"]{--density-gap:9px;}
+  :root[data-density="default"]{--density-gap:14px;}
+  :root[data-density="spacious"]{--density-gap:20px;}
+  :root[data-ui-font="system"]{--font-ui:system-ui,-apple-system,"Segoe UI",sans-serif;}
+  :root[data-ui-font="inter"]{--font-ui:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  :root[data-ui-font="mono"]{--font-ui:"JetBrains Mono",ui-monospace,monospace;}
   *{margin:0;padding:0;box-sizing:border-box;}
   html,body{width:100%;height:100%;min-width:0;min-height:0;}
   body{
@@ -44,7 +127,7 @@
   /* ===== App window ===== */
   .window{
     width:100%;height:100%;min-width:0;min-height:0;
-    background:var(--bg);
+    background:rgba(var(--bg-rgb),var(--window-alpha));
     display:flex;flex-direction:column;
     overflow:hidden;
     animation:windowIn .55s cubic-bezier(.22,1,.36,1);
@@ -624,7 +707,7 @@
   .settings-nav-item svg{width:14px;height:14px;}
   .settings-nav-item:hover{color:var(--text);background:var(--surface);}
   .settings-nav-item.active{background:#fff;color:#111;}
-  .settings-content{flex:1;overflow-y:auto;padding:30px 36px;}
+  .settings-content{flex:1;min-width:0;min-height:0;overflow-y:auto;padding:30px 36px;}
   .settings-panel{display:none;}
   .settings-panel.active{display:block;animation:pageIn .35s cubic-bezier(.22,1,.36,1);}
   .settings-panel h2{font-size:22px;font-weight:800;margin-bottom:24px;}
@@ -1100,6 +1183,184 @@
   .update-btn.success:hover:not(:disabled) { box-shadow: 0 8px 24px rgba(74,222,128,.3); }
   .update-btn.error::before { opacity: 1; background: linear-gradient(135deg, #e05d44, #f06a4e); }
   .update-btn.error:hover:not(:disabled) { box-shadow: 0 8px 24px rgba(224,93,68,.3); }
+
+  /* Appearance customization */
+  body::before{
+    content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+    background-color:var(--bg);
+    background-image:linear-gradient(rgba(0,0,0,var(--backdrop-dimness)),rgba(0,0,0,var(--backdrop-dimness))),var(--wallpaper-image);
+    background-size:cover;background-position:center;
+    filter:blur(var(--backdrop-blur));
+  }
+  :root[data-backdrop="mesh"] body::before{
+    background-image:
+      radial-gradient(ellipse at 12% 8%,rgba(var(--accent-rgb),.24),transparent 38%),
+      radial-gradient(ellipse at 88% 82%,rgba(126,91,255,.18),transparent 42%),
+      linear-gradient(rgba(0,0,0,var(--backdrop-dimness)),rgba(0,0,0,var(--backdrop-dimness)));
+  }
+  :root[data-backdrop="grid"] body::before{
+    background-image:
+      linear-gradient(rgba(var(--accent-rgb),.08) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(var(--accent-rgb),.08) 1px,transparent 1px),
+      linear-gradient(rgba(0,0,0,var(--backdrop-dimness)),rgba(0,0,0,var(--backdrop-dimness)));
+    background-size:32px 32px,32px 32px,cover;
+  }
+  :root[data-backdrop="scanlines"] body::before{
+    background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 4px),linear-gradient(rgba(0,0,0,var(--backdrop-dimness)),rgba(0,0,0,var(--backdrop-dimness)));
+  }
+  :root[data-backdrop="custom"] body::before{
+    background-image:linear-gradient(rgba(0,0,0,var(--backdrop-dimness)),rgba(0,0,0,var(--backdrop-dimness))),var(--wallpaper-image);
+  }
+  :root[data-grid-texture="on"][data-backdrop="mesh"] body::before{
+    background-image:linear-gradient(rgba(var(--accent-rgb),.035) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--accent-rgb),.035) 1px,transparent 1px),radial-gradient(ellipse at 12% 8%,rgba(var(--accent-rgb),.24),transparent 38%),radial-gradient(ellipse at 88% 82%,rgba(126,91,255,.18),transparent 42%),linear-gradient(rgba(0,0,0,var(--backdrop-dimness)),rgba(0,0,0,var(--backdrop-dimness)));
+    background-size:36px 36px,36px 36px,auto,auto,cover;
+  }
+  :root[data-grid-texture="on"][data-backdrop="custom"] body::before{
+    background-image:linear-gradient(rgba(var(--accent-rgb),.035) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--accent-rgb),.035) 1px,transparent 1px),linear-gradient(rgba(0,0,0,var(--backdrop-dimness)),rgba(0,0,0,var(--backdrop-dimness))),var(--wallpaper-image);
+    background-size:36px 36px,36px 36px,cover,cover;
+  }
+  :root[data-grid-texture="on"][data-backdrop="none"] body::before{
+    background-image:linear-gradient(rgba(var(--accent-rgb),.12) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--accent-rgb),.12) 1px,transparent 1px);
+    background-size:36px 36px;
+  }
+  :root[data-backdrop="none"][data-grid-texture="off"] body::before{display:none;}
+  .window{position:relative;z-index:1;}
+  :root[data-surface-style="glass"] .stat-card,
+  :root[data-surface-style="glass"] .recent-item,
+  :root[data-surface-style="glass"] .ws-search,
+  :root[data-surface-style="glass"] .ws-script,
+  :root[data-surface-style="glass"] .hub-search,
+  :root[data-surface-style="glass"] .script-card,
+  :root[data-surface-style="glass"] .setting-row,
+  :root[data-surface-style="glass"] .appearance-card,
+  :root[data-surface-style="glass"] .modal,
+  :root[data-surface-style="glass"] .nav{
+    background:rgba(var(--surface-rgb),var(--surface-alpha));
+    backdrop-filter:blur(var(--card-blur));
+    -webkit-backdrop-filter:blur(var(--card-blur));
+  }
+  :root[data-surface-style="elevated"] .stat-card,
+  :root[data-surface-style="elevated"] .recent-item,
+  :root[data-surface-style="elevated"] .ws-script,
+  :root[data-surface-style="elevated"] .script-card,
+  :root[data-surface-style="elevated"] .setting-row,
+  :root[data-surface-style="elevated"] .appearance-card{
+    box-shadow:0 8px 24px rgba(0,0,0,.24),0 1px 0 rgba(255,255,255,.025) inset;
+  }
+  :root[data-border-style="none"] .stat-card,
+  :root[data-border-style="none"] .recent-item,
+  :root[data-border-style="none"] .ws-script,
+  :root[data-border-style="none"] .script-card,
+  :root[data-border-style="none"] .setting-row,
+  :root[data-border-style="none"] .appearance-card,
+  :root[data-border-style="none"] .hub-search,
+  :root[data-border-style="none"] .modal,
+  :root[data-border-style="none"] .nav{border-color:transparent;}
+  :root[data-border-style="glow-stroke"] .stat-card,
+  :root[data-border-style="glow-stroke"] .recent-item,
+  :root[data-border-style="glow-stroke"] .ws-script,
+  :root[data-border-style="glow-stroke"] .script-card,
+  :root[data-border-style="glow-stroke"] .setting-row,
+  :root[data-border-style="glow-stroke"] .appearance-card,
+  :root[data-border-style="glow-stroke"] .hub-search,
+  :root[data-border-style="glow-stroke"] .modal{
+    border-color:rgba(var(--accent-rgb),var(--border-opacity));
+    box-shadow:0 0 18px rgba(var(--accent-rgb),calc(var(--glow-strength) * .16));
+  }
+  :root[data-accent-glow="off"]{--glow-strength:0;}
+  .nav button.active{color:var(--accent-contrast);}
+  .nav-pill,.settings-nav-item.active,.toggle.on,.pick button.active{
+    background:var(--accent);border-color:var(--accent);color:var(--accent-contrast);
+    box-shadow:0 0 24px rgba(var(--accent-rgb),calc(var(--glow-strength) * .38));
+  }
+  .btn:not(.ghost):not(.danger){background:var(--accent);color:var(--accent-contrast);box-shadow:0 4px 16px rgba(var(--accent-rgb),calc(var(--glow-strength) * .24));}
+  .engine-card.selected{border-color:var(--accent);box-shadow:0 0 20px rgba(var(--accent-rgb),calc(var(--glow-strength) * .3));}
+  :root[data-accent-glow="on"] :is(button,input,select,textarea,[tabindex]):focus-visible{
+    outline:1px solid rgba(var(--accent-rgb),.82);
+    outline-offset:2px;
+    box-shadow:0 0 0 3px rgba(var(--accent-rgb),calc(var(--glow-strength) * .24));
+  }
+  :root[data-border-style="hairline"] .setting-row,
+  :root[data-border-style="hairline"] .appearance-card{border-color:rgba(var(--border-rgb),var(--border-opacity));}
+  .stat-card,.recent-item,.ws-script,.script-card,.setting-row,.appearance-card,.hub-search,.ws-search,.modal,.nav,.btn,.toggle,.settings-nav-item,.tool-btn,.tab{
+    border-radius:var(--control-radius, var(--radius));
+    transition-duration:.24s;
+  }
+  .stat-card,.recent-item,.ws-script,.script-card,.setting-row,.appearance-card{border-radius:var(--card-radius, var(--radius));}
+  .appearance-control input:not([type="range"]),.appearance-control select,.appearance-control textarea{border-radius:var(--control-radius);}
+  .modal-hero{border-radius:var(--card-radius) var(--card-radius) 0 0;}
+  .stats,.home-cols,.hub-grid,.featured-grid,.appearance-grid{gap:var(--density-gap);}
+  .appearance-panel h2{margin-bottom:8px;}
+  .appearance-intro{font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:18px;}
+  .appearance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+  .appearance-card{
+    min-width:0;background:var(--surface);border:1px solid rgba(var(--border-rgb),var(--border-opacity));
+    border-radius:var(--card-radius);padding:18px;
+  }
+  .appearance-card.wide{grid-column:1/-1;}
+  .appearance-card-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;}
+  .appearance-card-icon{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:10px;background:rgba(var(--accent-rgb),.1);color:var(--accent);}
+  .appearance-card-icon svg{width:16px;height:16px;}
+  .appearance-card-title{font-size:13px;font-weight:800;color:var(--text);}
+  .appearance-card-desc{font-size:10.5px;line-height:1.45;color:var(--text-faint);margin-top:3px;}
+  .theme-swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;}
+  .theme-swatch{
+    display:flex;align-items:center;gap:8px;min-width:0;padding:8px;
+    border:1px solid var(--border-2);border-radius:10px;background:var(--bg-2);
+    color:var(--text-dim);font:600 10px var(--font-ui);text-align:left;cursor:pointer;
+  }
+  .theme-swatch.active{border-color:var(--accent);color:var(--text);box-shadow:0 0 0 1px rgba(var(--accent-rgb),.2);}
+  .theme-dots{display:flex;flex:0 0 auto;gap:3px;}
+  .theme-dots i{width:12px;height:20px;border-radius:4px;background:var(--dot);border:1px solid rgba(255,255,255,.12);}
+  .theme-swatch span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .appearance-field{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(var(--border-rgb),.35);}
+  .appearance-field:first-of-type{border-top:0;padding-top:0;}
+  .appearance-field label,.appearance-field .field-label{font-size:11px;font-weight:700;color:var(--text-dim);}
+  .appearance-field small{display:block;font-size:9.5px;color:var(--text-faint);font-weight:500;margin-top:3px;}
+  .appearance-control{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;}
+  .appearance-control select,.appearance-control input[type="url"],.appearance-control input[type="text"]{
+    width:clamp(118px,22vw,210px);min-width:0;padding:8px 10px;border:1px solid var(--border-2);
+    border-radius:var(--control-radius);background:var(--bg-2);color:var(--text);
+    font:600 11px var(--font-ui);outline:none;
+  }
+  .appearance-control select:focus,.appearance-control input:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(var(--accent-rgb),.15);}
+  .appearance-control input[type="range"]{width:clamp(90px,17vw,150px);accent-color:var(--accent);}
+  .range-value{min-width:38px;text-align:right;color:var(--text-faint);font:600 10px var(--font-code);}
+  .color-presets{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .color-swatch{width:22px;height:22px;border:2px solid transparent;border-radius:50%;background:var(--swatch);cursor:pointer;}
+  .color-swatch.active{outline:2px solid var(--text);outline-offset:2px;}
+  .color-picker{width:32px;height:30px;padding:2px;border:1px solid var(--border-2);border-radius:8px;background:var(--bg-2);cursor:pointer;}
+  .appearance-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;}
+  .appearance-toggle-row .toggle{flex:0 0 40px;}
+  .appearance-actions{display:flex;justify-content:flex-end;margin-top:16px;}
+  .appearance-status{min-height:14px;margin-right:auto;font-size:10px;color:var(--text-faint);align-self:center;}
+  .appearance-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:999px;background:rgba(var(--accent-rgb),.1);color:var(--accent);font-size:9px;font-weight:800;}
+  :root[data-theme="frosted-glass"] .appearance-card,
+  :root[data-theme="frosted-glass"] .setting-row,
+  :root[data-theme="frosted-glass"] .stat-card,
+  :root[data-theme="frosted-glass"] .recent-item{
+    background:rgba(var(--surface-rgb),.72);backdrop-filter:blur(var(--card-blur, 12px));-webkit-backdrop-filter:blur(var(--card-blur, 12px));
+  }
+  :root[data-density="compact"] .appearance-card{padding:14px;}
+  :root[data-density="spacious"] .appearance-card{padding:22px;}
+  html.reduce-motion *,html.reduce-motion *::before,html.reduce-motion *::after{
+    scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;transition-delay:0ms!important;
+  }
+  @media (max-width:900px){.appearance-grid{grid-template-columns:1fr;}.appearance-card.wide{grid-column:auto;}}
+  @media (max-width:520px){
+    .settings-content{padding:16px 12px;}
+    .settings-panel h2{font-size:19px;margin-bottom:14px;}
+    .appearance-card{padding:14px;}
+    .appearance-field{grid-template-columns:1fr;gap:7px;}
+    .appearance-control{justify-content:flex-start;}
+    .appearance-control select,.appearance-control input[type="url"],.appearance-control input[type="text"]{width:100%;}
+    .appearance-control input[type="range"]{width:calc(100% - 48px);}
+    .appearance-card.wide{grid-column:auto;}
+    .hub-search{flex-wrap:wrap;}
+    .hub-search input{min-width:0;}
+    .hub-search .seg{margin-left:auto;}
+  }
 </style>
 </head>
 <body class="smooth-cursor">
@@ -1577,22 +1838,121 @@
       </div>
 
       <!-- Appearance -->
-      <div class="settings-panel" id="panel-appearance">
+      <div class="settings-panel appearance-panel" id="panel-appearance">
         <h2>Appearance</h2>
-        <div class="setting-group-label">Theme</div>
-        <div class="setting-row">
-          <div>
-            <div class="setting-name">Dark mode</div>
-            <div class="setting-desc">Titan is dark by design. Light mode is not available.</div>
-          </div>
-          <button class="toggle on" style="opacity:.5;cursor:not-allowed;" aria-label="Dark mode" disabled></button>
+        <p class="appearance-intro">Shape Titan’s color, surfaces, and atmosphere. Your choices are saved on this device and applied instantly.</p>
+        <div class="appearance-grid">
+          <section class="appearance-card wide">
+            <div class="appearance-card-head">
+              <span class="appearance-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg></span>
+              <div><div class="appearance-card-title">Theme presets</div><div class="appearance-card-desc">A coordinated palette for the whole Titan shell.</div></div>
+            </div>
+            <div class="theme-swatches" id="themeSwatches">
+              <button type="button" class="theme-swatch" data-theme-choice="obsidian" aria-pressed="false" title="Obsidian">
+                <span class="theme-dots"><i style="--dot:#0a0a0a"></i><i style="--dot:#242424"></i><i style="--dot:#d8dde5"></i></span><span>Obsidian</span>
+              </button>
+              <button type="button" class="theme-swatch" data-theme-choice="cyber-neon" aria-pressed="false" title="Cyber Neon">
+                <span class="theme-dots"><i style="--dot:#070c12"></i><i style="--dot:#183343"></i><i style="--dot:#55e6ff"></i></span><span>Cyber Neon</span>
+              </button>
+              <button type="button" class="theme-swatch" data-theme-choice="frosted-glass" aria-pressed="false" title="Frosted Glass">
+                <span class="theme-dots"><i style="--dot:#0b0d13"></i><i style="--dot:#30394a"></i><i style="--dot:#9c8cff"></i></span><span>Frosted Glass</span>
+              </button>
+              <button type="button" class="theme-swatch" data-theme-choice="mica-stealth" aria-pressed="false" title="Mica Stealth">
+                <span class="theme-dots"><i style="--dot:#111316"></i><i style="--dot:#252a2f"></i><i style="--dot:#aab8c4"></i></span><span>Mica Stealth</span>
+              </button>
+              <button type="button" class="theme-swatch" data-theme-choice="crimson-core" aria-pressed="false" title="Crimson Core">
+                <span class="theme-dots"><i style="--dot:#080708"></i><i style="--dot:#382124"></i><i style="--dot:#ff5364"></i></span><span>Crimson Core</span>
+              </button>
+            </div>
+            <div class="appearance-field" style="margin-top:14px;">
+              <div><div class="field-label">Dark mode</div><small>Titan’s interface stays in its dark palette.</small></div>
+              <div class="appearance-control"><button class="toggle on" style="opacity:.5;cursor:not-allowed;" aria-label="Dark mode" aria-pressed="true" disabled></button></div>
+            </div>
+            <div class="appearance-field">
+              <div><div class="field-label">Reduce motion</div><small>Shorten interface movement and transitions.</small></div>
+              <div class="appearance-control"><button type="button" class="toggle" data-setting="reduceMotion" aria-label="Reduce motion" aria-pressed="false"></button></div>
+            </div>
+          </section>
+
+          <section class="appearance-card">
+            <div class="appearance-card-head">
+              <span class="appearance-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 3v9h9"/><circle cx="17" cy="7" r="1"/></svg></span>
+              <div><div class="appearance-card-title">Accent &amp; glow</div><div class="appearance-card-desc">Tune interactive states and highlights.</div></div>
+            </div>
+            <div class="appearance-field">
+              <div><div class="field-label">Accent color</div><small>Choose a preset or pick a custom hue.</small></div>
+              <div class="appearance-control">
+                <div class="color-presets" id="accentPresets">
+                  <button type="button" class="color-swatch" data-accent="#d8dde5" style="--swatch:#d8dde5" aria-label="Silver accent"></button>
+                  <button type="button" class="color-swatch" data-accent="#55e6ff" style="--swatch:#55e6ff" aria-label="Cyan accent"></button>
+                  <button type="button" class="color-swatch" data-accent="#9c8cff" style="--swatch:#9c8cff" aria-label="Violet accent"></button>
+                  <button type="button" class="color-swatch" data-accent="#ff5364" style="--swatch:#ff5364" aria-label="Crimson accent"></button>
+                  <button type="button" class="color-swatch" data-accent="#72e0a4" style="--swatch:#72e0a4" aria-label="Mint accent"></button>
+                  <input class="color-picker" type="color" id="customAccent" aria-label="Custom accent color" value="#d8dde5" />
+                </div>
+              </div>
+            </div>
+            <div class="appearance-toggle-row">
+              <div><div class="setting-name">Accent glow</div><div class="setting-desc">Add a restrained halo to active controls.</div></div>
+              <button type="button" class="toggle on" data-appearance-toggle="accentGlow" aria-label="Accent glow" aria-pressed="true"></button>
+            </div>
+            <div class="appearance-field">
+              <label for="glowIntensity">Glow intensity</label>
+              <div class="appearance-control"><input type="range" id="glowIntensity" min="0" max="100" step="1" /><output class="range-value" for="glowIntensity">45%</output></div>
+            </div>
+          </section>
+
+          <section class="appearance-card">
+            <div class="appearance-card-head">
+              <span class="appearance-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18"/></svg></span>
+              <div><div class="appearance-card-title">Surfaces &amp; borders</div><div class="appearance-card-desc">Set the depth and shape of cards and controls.</div></div>
+            </div>
+            <div class="appearance-field"><label for="surfaceStyle">Surface style</label><div class="appearance-control"><select id="surfaceStyle"><option value="solid">Solid</option><option value="glass">Glass</option><option value="elevated">Elevated</option></select></div></div>
+            <div class="appearance-field"><label for="cardBlur">Card blur</label><div class="appearance-control"><input type="range" id="cardBlur" min="0" max="24" step="1" /><output class="range-value" for="cardBlur">0px</output></div></div>
+            <div class="appearance-field"><label for="cornerRadius">Corner radius</label><div class="appearance-control"><input type="range" id="cornerRadius" min="0" max="20" step="1" /><output class="range-value" for="cornerRadius">14px</output></div></div>
+            <div class="appearance-field"><label for="borderStyle">Border style</label><div class="appearance-control"><select id="borderStyle"><option value="hairline">Hairline</option><option value="glow-stroke">Glow Stroke</option><option value="none">None</option></select></div></div>
+            <div class="appearance-field"><label for="borderOpacity">Border opacity</label><div class="appearance-control"><input type="range" id="borderOpacity" min="0" max="100" step="1" /><output class="range-value" for="borderOpacity">85%</output></div></div>
+          </section>
+
+          <section class="appearance-card">
+            <div class="appearance-card-head">
+              <span class="appearance-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18 9 6l4 8 3-5 5 9"/><path d="M3 21h18"/></svg></span>
+              <div><div class="appearance-card-title">Backdrop &amp; wallpaper</div><div class="appearance-card-desc">Add a subtle atmosphere behind the app shell.</div></div>
+            </div>
+            <div class="appearance-field"><label for="backdropMode">Backdrop mode</label><div class="appearance-control"><select id="backdropMode"><option value="none">None</option><option value="mesh">Mesh Gradient</option><option value="grid">Grid</option><option value="scanlines">Scanlines</option><option value="custom">Custom URL</option></select></div></div>
+            <div class="appearance-field wallpaper-field"><label for="wallpaperUrl">Wallpaper URL<small>HTTPS or data:image only.</small></label><div class="appearance-control"><input type="url" id="wallpaperUrl" placeholder="https://example.com/wallpaper.jpg" autocomplete="off" /></div></div>
+            <div class="appearance-field"><label for="backdropDimness">Dimness</label><div class="appearance-control"><input type="range" id="backdropDimness" min="0" max="100" step="1" /><output class="range-value" for="backdropDimness">55%</output></div></div>
+            <div class="appearance-field"><label for="backdropBlur">Backdrop blur</label><div class="appearance-control"><input type="range" id="backdropBlur" min="0" max="24" step="1" /><output class="range-value" for="backdropBlur">0px</output></div></div>
+          </section>
+
+          <section class="appearance-card">
+            <div class="appearance-card-head">
+              <span class="appearance-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h16"/><path d="M8 3v4M16 10v4M10 17v4"/></svg></span>
+              <div><div class="appearance-card-title">Typography &amp; density</div><div class="appearance-card-desc">Adjust the voice and breathing room of the interface.</div></div>
+            </div>
+            <div class="appearance-field"><label for="uiFont">UI font</label><div class="appearance-control"><select id="uiFont"><option value="system">System Sans</option><option value="inter">Inter / Clean</option><option value="mono">JetBrains Mono</option></select></div></div>
+            <div class="appearance-field"><label for="density">UI scale / density</label><div class="appearance-control"><select id="density"><option value="compact">Compact</option><option value="default">Default</option><option value="spacious">Spacious</option></select></div></div>
+            <div class="appearance-toggle-row">
+              <div><div class="setting-name">Subtle grid texture</div><div class="setting-desc">Layer a faint texture over the backdrop.</div></div>
+              <button type="button" class="toggle" data-appearance-toggle="gridTexture" aria-label="Subtle grid texture" aria-pressed="false"></button>
+            </div>
+          </section>
+
+          <section class="appearance-card">
+            <div class="appearance-card-head">
+              <span class="appearance-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 12h8M12 8v8"/><circle cx="12" cy="12" r="9"/></svg></span>
+              <div><div class="appearance-card-title">Editor sync</div><div class="appearance-card-desc">Optional, non-destructive accent handoff.</div></div>
+              <span class="appearance-badge">SAFE</span>
+            </div>
+            <div class="appearance-toggle-row">
+              <div><div class="setting-name">Sync accent to editor selection/cursor</div><div class="setting-desc">Only applies if the editor exposes a theme or CSS hook.</div></div>
+              <button type="button" class="toggle" data-appearance-toggle="syncEditor" aria-label="Sync accent to editor" aria-pressed="false"></button>
+            </div>
+          </section>
         </div>
-        <div class="setting-row">
-          <div>
-            <div class="setting-name">Reduce motion</div>
-            <div class="setting-desc">Minimize interface animations and transitions.</div>
-          </div>
-          <button class="toggle" data-setting="reduceMotion" aria-label="Reduce motion"></button>
+        <div class="appearance-actions">
+          <span class="appearance-status" id="appearanceStatus" aria-live="polite">Changes save automatically.</span>
+          <button type="button" class="btn ghost" id="resetAppearanceBtn">Reset to defaults</button>
         </div>
       </div>
 
@@ -2700,6 +3060,181 @@ function refreshHome(){
 /* ============================================================
    SETTINGS
 ============================================================ */
+const APPEARANCE_KEY = 'titan_appearance_v1';
+const APPEARANCE_DEFAULTS = Object.freeze({
+  version: 1, theme: 'obsidian', accentColor: null, accentGlow: true, glowIntensity: 45,
+  surfaceStyle: 'solid', cardBlur: 0, cornerRadius: 14, borderStyle: 'hairline', borderOpacity: 85,
+  backdropMode: 'none', wallpaperUrl: '', backdropDimness: 55, backdropBlur: 0,
+  uiFont: 'system', density: 'default', gridTexture: true, syncEditor: false, reduceMotion: false,
+});
+const APPEARANCE_OPTIONS = Object.freeze({
+  theme: ['obsidian', 'cyber-neon', 'frosted-glass', 'mica-stealth', 'crimson-core'],
+  surfaceStyle: ['solid', 'glass', 'elevated'],
+  borderStyle: ['hairline', 'glow-stroke', 'none'],
+  backdropMode: ['none', 'mesh', 'grid', 'scanlines', 'custom'],
+  uiFont: ['system', 'inter', 'mono'],
+  density: ['compact', 'default', 'spacious'],
+});
+let appearance = { ...APPEARANCE_DEFAULTS };
+let appearanceReady = false;
+
+function validWallpaperUrl(value) {
+  if (typeof value !== 'string') return '';
+  const url = value.trim();
+  if (/^data:image\//i.test(url)) return url;
+  if (!/^https:\/\//i.test(url)) return '';
+  try {
+    return new URL(url).protocol === 'https:' ? url : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function loadAppearance() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(APPEARANCE_KEY) || '{}');
+    const result = { ...APPEARANCE_DEFAULTS };
+    Object.keys(APPEARANCE_OPTIONS).forEach(key => {
+      if (APPEARANCE_OPTIONS[key].includes(saved[key])) result[key] = saved[key];
+    });
+    ['accentGlow', 'gridTexture', 'syncEditor', 'reduceMotion'].forEach(key => {
+      if (typeof saved[key] === 'boolean') result[key] = saved[key];
+    });
+    const limits = { glowIntensity: 100, cardBlur: 24, cornerRadius: 20, borderOpacity: 100, backdropDimness: 100, backdropBlur: 24 };
+    Object.entries(limits).forEach(([key, max]) => {
+      if (Number.isFinite(saved[key])) result[key] = Math.max(0, Math.min(max, saved[key]));
+    });
+    result.accentColor = /^#[0-9a-f]{6}$/i.test(saved.accentColor || '') ? saved.accentColor : null;
+    result.wallpaperUrl = validWallpaperUrl(saved.wallpaperUrl);
+    return result;
+  } catch (error) {
+    console.error('Could not load saved appearance settings.', error);
+    return { ...APPEARANCE_DEFAULTS };
+  }
+}
+
+function saveAppearance() {
+  try {
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance));
+    const status = $('#appearanceStatus');
+    if (status) status.textContent = 'Changes saved on this device.';
+  } catch (error) {
+    console.error('Could not save appearance settings.', error);
+    const status = $('#appearanceStatus');
+    if (status) status.textContent = 'Could not save changes. Check local storage availability.';
+  }
+}
+
+function setAccentProperties(color) {
+  const root = document.documentElement;
+  if (!color) {
+    root.style.removeProperty('--accent');
+    root.style.removeProperty('--accent-rgb');
+    root.style.removeProperty('--accent-contrast');
+    color = getComputedStyle(root).getPropertyValue('--accent').trim() || '#d8dde5';
+  }
+  const hex = color.replace('#', '');
+  const rgb = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16));
+  const luminance = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000;
+  root.style.setProperty('--accent', color);
+  root.style.setProperty('--accent-rgb', rgb.join(','));
+  root.style.setProperty('--accent-contrast', luminance > 155 ? '#081016' : '#ffffff');
+}
+
+function applyEditorAccentSync() {
+  if (!appearance.syncEditor) return;
+  const editor = window.titanEditor || window.editorInstance;
+  if (!editor) return;
+  const color = appearance.accentColor || getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  if (typeof editor.setAccentColor === 'function') {
+    editor.setAccentColor(color, { selection: color, cursor: color });
+    return;
+  }
+  const host = typeof editor.getWrapperElement === 'function'
+    ? editor.getWrapperElement()
+    : editor.element;
+  if (host?.style?.setProperty) {
+    host.style.setProperty('--editor-accent', color);
+    host.style.setProperty('--editor-selection-color', `rgba(${getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb')},.28)`);
+    host.style.setProperty('--editor-cursor-color', color);
+  }
+}
+
+function renderAppearanceControls() {
+  const root = document.documentElement;
+  $('#themeSwatches').querySelectorAll('[data-theme-choice]').forEach(button => {
+    const active = button.dataset.themeChoice === appearance.theme;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  $('#accentPresets').querySelectorAll('[data-accent]').forEach(button => {
+    button.classList.toggle('active', button.dataset.accent.toLowerCase() === (appearance.accentColor || '').toLowerCase());
+  });
+  $('#customAccent').value = appearance.accentColor || getComputedStyle(root).getPropertyValue('--accent').trim() || '#d8dde5';
+  $('#surfaceStyle').value = appearance.surfaceStyle;
+  $('#borderStyle').value = appearance.borderStyle;
+  $('#backdropMode').value = appearance.backdropMode;
+  $('#uiFont').value = appearance.uiFont;
+  $('#density').value = appearance.density;
+  $('#wallpaperUrl').value = appearance.wallpaperUrl;
+  $('#wallpaperUrl').setAttribute('aria-invalid', 'false');
+  const rangeValues = {
+    glowIntensity: appearance.glowIntensity, cardBlur: appearance.cardBlur,
+    cornerRadius: appearance.cornerRadius, borderOpacity: appearance.borderOpacity,
+    backdropDimness: appearance.backdropDimness, backdropBlur: appearance.backdropBlur,
+  };
+  Object.entries(rangeValues).forEach(([id, value]) => {
+    const input = document.getElementById(id);
+    input.value = value;
+    input.nextElementSibling.value = `${value}${id === 'cardBlur' || id === 'cornerRadius' || id === 'backdropBlur' ? 'px' : '%'}`;
+    input.nextElementSibling.textContent = input.nextElementSibling.value;
+  });
+  $$('[data-appearance-toggle]').forEach(button => {
+    const active = Boolean(appearance[button.dataset.appearanceToggle]);
+    button.classList.toggle('on', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  const reduceMotion = $('[data-setting="reduceMotion"]');
+  reduceMotion?.classList.toggle('on', appearance.reduceMotion);
+  reduceMotion?.setAttribute('aria-pressed', String(appearance.reduceMotion));
+  $('.wallpaper-field').hidden = appearance.backdropMode !== 'custom';
+}
+
+function applyAppearance() {
+  const root = document.documentElement;
+  root.dataset.theme = appearance.theme;
+  root.dataset.surfaceStyle = appearance.surfaceStyle;
+  root.dataset.borderStyle = appearance.borderStyle;
+  root.dataset.backdrop = appearance.backdropMode;
+  root.dataset.uiFont = appearance.uiFont;
+  root.dataset.density = appearance.density;
+  root.dataset.gridTexture = appearance.gridTexture ? 'on' : 'off';
+  root.dataset.accentGlow = appearance.accentGlow ? 'on' : 'off';
+  root.style.setProperty('--glow-strength', String(appearance.glowIntensity / 100));
+  root.style.setProperty('--card-blur', `${appearance.cardBlur}px`);
+  root.style.setProperty('--radius', `${appearance.cornerRadius}px`);
+  root.style.setProperty('--border-opacity', String(appearance.borderOpacity / 100));
+  root.style.setProperty('--backdrop-dimness', String(appearance.backdropDimness / 100));
+  root.style.setProperty('--backdrop-blur', `${appearance.backdropBlur}px`);
+  const translucentShell = appearance.backdropMode !== 'none' || appearance.surfaceStyle === 'glass';
+  root.style.setProperty('--window-alpha', translucentShell ? '.84' : appearance.gridTexture ? '.96' : '1');
+  const safeWallpaper = validWallpaperUrl(appearance.wallpaperUrl);
+  if (safeWallpaper) root.style.setProperty('--wallpaper-image', `url("${safeWallpaper.replace(/["\\\n\r]/g, '\\$&')}")`);
+  else root.style.setProperty('--wallpaper-image', 'none');
+  setAccentProperties(appearance.accentColor);
+  document.documentElement.classList.toggle('reduce-motion', appearance.reduceMotion);
+  state.settings.reduceMotion = appearance.reduceMotion;
+  renderAppearanceControls();
+  applyEditorAccentSync();
+  if (appearanceReady) saveAppearance();
+}
+
+function initializeAppearance() {
+  appearance = loadAppearance();
+  applyAppearance();
+  appearanceReady = true;
+}
+
 $$('.settings-nav-item').forEach(b=>b.addEventListener('click', ()=>{
   $$('.settings-nav-item').forEach(x=>x.classList.remove('active'));
   b.classList.add('active');
@@ -2710,8 +3245,11 @@ $$('.toggle[data-setting]').forEach(t=>t.addEventListener('click', ()=>{
   const key = t.dataset.setting;
   state.settings[key] = !state.settings[key];
   t.classList.toggle('on', state.settings[key]);
+  t.setAttribute('aria-pressed', String(state.settings[key]));
+  if (key === 'reduceMotion') appearance.reduceMotion = state.settings[key];
   applySettings();
-  toast((t.closest('.setting-row').querySelector('.setting-name').textContent) + (state.settings[key]?' on':' off'));
+  const settingLabel = t.closest('.setting-row')?.querySelector('.setting-name')?.textContent || t.getAttribute('aria-label') || key;
+  toast(settingLabel + (state.settings[key]?' on':' off'));
 }));
 
 function applySettings(){
@@ -2723,9 +3261,85 @@ function applySettings(){
   document.body.classList.toggle('no-linenums', !s.lineNumbers);
   document.body.classList.toggle('smooth-cursor', s.smoothCursor);
   document.body.style.setProperty('scroll-behavior', s.reduceMotion?'auto':'smooth');
-  if(s.reduceMotion) document.body.style.setProperty('--_rm','1');
+  document.documentElement.classList.toggle('reduce-motion', s.reduceMotion);
+  if(appearanceReady){
+    appearance.reduceMotion = s.reduceMotion;
+    saveAppearance();
+  }
   renderEditor(); updateCaret();
 }
+$('[data-appearance-toggle="accentGlow"]').addEventListener('click', () => {
+  appearance.accentGlow = !appearance.accentGlow;
+  applyAppearance();
+});
+$('[data-appearance-toggle="gridTexture"]').addEventListener('click', () => {
+  appearance.gridTexture = !appearance.gridTexture;
+  applyAppearance();
+});
+$('[data-appearance-toggle="syncEditor"]').addEventListener('click', () => {
+  appearance.syncEditor = !appearance.syncEditor;
+  applyAppearance();
+  const editor = window.titanEditor || window.editorInstance;
+  if(appearance.syncEditor && !editor) $('#appearanceStatus').textContent = 'Saved. No editor theme hook is currently exposed.';
+});
+$('#themeSwatches').addEventListener('click', event => {
+  const button = event.target.closest('[data-theme-choice]');
+  if(!button) return;
+  appearance.theme = button.dataset.themeChoice;
+  appearance.accentColor = null;
+  if(appearance.theme === 'frosted-glass'){
+    appearance.surfaceStyle = 'glass';
+    appearance.cardBlur = Math.max(12, appearance.cardBlur);
+  }
+  applyAppearance();
+});
+$('#accentPresets').addEventListener('click', event => {
+  const button = event.target.closest('[data-accent]');
+  if(!button) return;
+  appearance.accentColor = button.dataset.accent;
+  applyAppearance();
+});
+$('#customAccent').addEventListener('input', event => {
+  appearance.accentColor = event.target.value;
+  applyAppearance();
+});
+$('#surfaceStyle').addEventListener('change', event => { appearance.surfaceStyle = event.target.value; applyAppearance(); });
+$('#borderStyle').addEventListener('change', event => { appearance.borderStyle = event.target.value; applyAppearance(); });
+$('#backdropMode').addEventListener('change', event => { appearance.backdropMode = event.target.value; applyAppearance(); });
+$('#uiFont').addEventListener('change', event => { appearance.uiFont = event.target.value; applyAppearance(); });
+$('#density').addEventListener('change', event => { appearance.density = event.target.value; applyAppearance(); });
+$('#wallpaperUrl').addEventListener('change', event => {
+  const value = event.target.value.trim();
+  const safeUrl = validWallpaperUrl(value);
+  if(value && !safeUrl){
+    event.target.setAttribute('aria-invalid', 'true');
+    $('#appearanceStatus').textContent = 'Wallpaper must use HTTPS or a data:image URL.';
+    event.target.value = appearance.wallpaperUrl;
+    return;
+  }
+  event.target.setAttribute('aria-invalid', 'false');
+  appearance.wallpaperUrl = safeUrl;
+  applyAppearance();
+});
+const appearanceRangeKeys = {
+  glowIntensity: 'glowIntensity', cardBlur: 'cardBlur', cornerRadius: 'cornerRadius',
+  borderOpacity: 'borderOpacity', backdropDimness: 'backdropDimness', backdropBlur: 'backdropBlur',
+};
+Object.entries(appearanceRangeKeys).forEach(([id, key]) => {
+  document.getElementById(id).addEventListener('input', event => {
+    appearance[key] = Number(event.target.value);
+    applyAppearance();
+  });
+});
+$('#resetAppearanceBtn').addEventListener('click', () => {
+  appearance = { ...APPEARANCE_DEFAULTS };
+  applyAppearance();
+  state.settings.reduceMotion = false;
+  applySettings();
+  $('#appearanceStatus').textContent = 'Appearance reset to defaults.';
+});
+initializeAppearance();
+applySettings();
 $('#fontMinus').addEventListener('click', ()=>{ state.settings.fontSize=Math.max(9,state.settings.fontSize-1); applySettings(); });
 $('#fontPlus').addEventListener('click', ()=>{ state.settings.fontSize=Math.min(24,state.settings.fontSize+1); applySettings(); });
 $$('#tabWidthPick button').forEach(b=>b.addEventListener('click', ()=>{
@@ -3300,7 +3914,7 @@ let updateData = {};
 let isUpdating = false;
 
 // Listen for update messages from C#
-window.chrome.webview.addEventListener('message', (event) => {
+window.chrome?.webview?.addEventListener('message', (event) => {
     const data = JSON.parse(event.data);
 
     if (data.type === 'UPDATE_DATA') {
@@ -3408,7 +4022,7 @@ titlebar.addEventListener("mousedown", (event) => {
 });
 
 // Listen for dev indicator trigger from C#
-window.chrome.webview.addEventListener('message', (event) => {
+window.chrome?.webview?.addEventListener('message', (event) => {
     try {
         const data = JSON.parse(event.data);
         
