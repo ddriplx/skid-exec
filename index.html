@@ -2740,11 +2740,14 @@ function normalizeScriptBlox(s) {
   const image = rawImg
     ? (rawImg.startsWith('http') ? rawImg : `https://scriptblox.com${rawImg.startsWith('/') ? '' : '/'}${rawImg}`)
     : '';
+  const slug = s.slug || s._id || s.id || '';
+
   return {
+    slug,
     title: s.title || 'Untitled',
     image,
     script: s.script || '',
-    rawScriptUrl: '',
+    rawScriptUrl: slug ? `${SB_API}/script/${encodeURIComponent(slug)}` : '',
     description: s.description || s.features || '',
     views: s.views ?? 0,
     likes: s.likes ?? 0,
@@ -2934,25 +2937,100 @@ function openModal(script){
     </div>`;
   $('#modalDesc').textContent = decodeEntities(script.description || 'No description provided.');
   $('#modalBackdrop').classList.add('open');
+
+  if (!script.script && script.slug) {
+    getScriptSource(script).then((src) => {
+      if (modalScript !== script) return;
+      const hero = $('.modal-hero');
+      const modalImg = $('#modalImg');
+      if (script.description) {
+        $('#modalDesc').textContent = decodeEntities(script.description);
+      }
+      if (script.image && hero && modalImg) {
+        hero.style.display = '';
+        modalImg.style.display = '';
+        modalImg.src = script.image;
+      }
+      if (!src && !script.description) {
+        $('#modalDesc').textContent = 'No script source or description returned by ScriptBlox.';
+      }
+    });
+  }
 }
   
-async function getScriptSource(script){
-  if(script.script) return script.script;
-  if(script.rawScriptUrl){
-    try{
-      const res = await fetch(script.rawScriptUrl);
-      if(res.ok) return await res.text();
-    }catch(e){}
+async function getScriptSource(script) {
+  if (!script) return '';
+  if (script.script) return script.script;
+
+  if (script.slug) {
+    try {
+      const res = await fetch(`${SB_API}/script/${encodeURIComponent(script.slug)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const full = data?.script || data?.result?.script;
+        if (full && typeof full === 'object') {
+          script.script = full.script || '';
+          if (!script.description && full.description) script.description = full.description;
+          if (!script.image && full.image) {
+            script.image = full.image.startsWith('http')
+              ? full.image
+              : `https://scriptblox.com${full.image.startsWith('/') ? '' : '/'}${full.image}`;
+          }
+          if (script.script) return script.script;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const rawRes = await fetch(`${SB_API}/script/${encodeURIComponent(script.slug)}/raw`);
+      if (rawRes.ok) {
+        const rawText = await rawRes.text();
+        if (rawText && !rawText.trim().startsWith('{')) {
+          script.script = rawText;
+          return rawText;
+        }
+      }
+    } catch (_) {}
   }
-  return decodeEntities(script.description||'');
+
+  return decodeEntities(script.description || '');
 }
-$('#modalCopyBtn').addEventListener('click', async function(){
-  if(!modalScript) return;
-  this.style.pointerEvents='none';
-  const src = await getScriptSource(modalScript);
-  try{ await navigator.clipboard.writeText(src); toast('Script copied to clipboard'); }
-  catch(e){ toast('Could not copy'); }
-  this.style.pointerEvents='';
+async function copyTextSafe(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {}
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch (_) {}
+  ta.remove();
+  return ok;
+}
+
+$('#modalCopyBtn').addEventListener('click', async function () {
+  if (!modalScript) return;
+  this.style.pointerEvents = 'none';
+  try {
+    const src = await getScriptSource(modalScript);
+    if (!src) {
+      toast('No script source available');
+      return;
+    }
+    const ok = await copyTextSafe(src);
+    toast(ok ? 'Script copied to clipboard' : 'Could not copy');
+  } finally {
+    this.style.pointerEvents = '';
+  }
 });
 $('#modalEditorBtn').addEventListener('click', async ()=>{
   if(!modalScript) return;
