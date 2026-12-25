@@ -563,6 +563,7 @@
   }
   .modal-backdrop.open{opacity:1;pointer-events:auto;}
   .modal{
+    position:relative;
     width:560px;max-width:100%;max-height:88vh;overflow-y:auto;
     background:var(--bg-2);border:1px solid var(--border-2);border-radius:20px;
     transform:scale(.92) translateY(20px);opacity:0;
@@ -573,7 +574,8 @@
   .modal-hero img{width:100%;height:100%;object-fit:cover;}
   .modal-hero .overlay{position:absolute;inset:0;background:linear-gradient(to top,var(--bg-2) 0%,transparent 60%);}
   .modal-close{
-    position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;
+    position:absolute;top:12px;right:12px;z-index:20;pointer-events:auto;
+    width:30px;height:30px;border-radius:50%;
     background:rgba(0,0,0,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.15);
     color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;
     transition:all .2s;font-size:14px;
@@ -1624,10 +1626,10 @@
 <!-- Script detail modal -->
 <div class="modal-backdrop" id="modalBackdrop">
   <div class="modal" id="modal" role="dialog" aria-modal="true">
+    <button class="modal-close" id="modalClose" aria-label="Close">&#10005;</button>
     <div class="modal-hero">
       <img id="modalImg" alt="" crossorigin="anonymous" />
       <div class="overlay"></div>
-      <button class="modal-close" id="modalClose" aria-label="Close">&#10005;</button>
     </div>
     <div class="modal-body">
       <div class="modal-title" id="modalTitle"></div>
@@ -2734,12 +2736,35 @@ $('#checkUpdatesBtn').addEventListener('click', function(){
 ============================================================ */
 const SB_API = 'https://scriptblox.com/api';
 
+function normalizeScriptBloxImage(rawImage) {
+  if (typeof rawImage !== 'string' || !rawImage.trim()) return '';
+  try {
+    const value = rawImage.trim();
+    const url = new URL(value.startsWith('//') ? `https:${value}` : value, 'https://scriptblox.com/');
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    url.protocol = 'https:';
+    return url.href;
+  } catch (_) {
+    return '';
+  }
+}
+
+function getScriptBloxImage(script) {
+  const game = script?.game || {};
+  const candidates = [
+    script?.image, script?.imageUrl, script?.thumbnail,
+    game.imageUrl, game.thumbnail, game.image,
+  ];
+  for (const candidate of candidates) {
+    const image = normalizeScriptBloxImage(candidate);
+    if (image) return image;
+  }
+  return '';
+}
+
 function normalizeScriptBlox(s) {
   const game = s.game || {};
-  const rawImg = s.image || game.imageUrl || s.thumbnail || '';
-  const image = rawImg
-    ? (rawImg.startsWith('http') ? rawImg : `https://scriptblox.com${rawImg.startsWith('/') ? '' : '/'}${rawImg}`)
-    : '';
+  const image = getScriptBloxImage(s);
   const slug = s.slug || s._id || s.id || '';
 
   return {
@@ -2898,23 +2923,9 @@ let modalScript = null;
 function openModal(script){
   modalScript = script;
   const game = script.game || {};
-  const hero = $('.modal-hero');
-  const modalImg = $('#modalImg');
-  const src = script.image || game.iconUrl || '';
-
-  if (src) {
-    modalImg.style.display = '';
-    if (hero) hero.style.display = '';
-    modalImg.onerror = () => {
-      modalImg.style.display = 'none';
-      if (hero) hero.style.display = 'none';
-    };
-    modalImg.src = src;
-  } else {
-    modalImg.removeAttribute('src');
-    modalImg.style.display = 'none';
-    if (hero) hero.style.display = 'none';
-  }
+  const hero = document.querySelector('.modal-hero') || document.getElementById('modalHero');
+  const modalImg = document.getElementById('modalImg');
+  setModalHeroImage(getScriptBloxImage(script) || game.iconUrl, hero, modalImg);
 
   $('#modalTitle').textContent = decodeEntities(script.title || 'Untitled');
   const views = (script.views ?? 0).toLocaleString();
@@ -2941,23 +2952,60 @@ function openModal(script){
   if (!script.script && script.slug) {
     getScriptSource(script).then((src) => {
       if (modalScript !== script) return;
-      const hero = $('.modal-hero');
-      const modalImg = $('#modalImg');
+      const hydratedImage = normalizeScriptBloxImage(script.image);
+      if (hydratedImage) {
+        script.image = hydratedImage;
+        setModalHeroImage(hydratedImage, hero, modalImg);
+      }
       if (script.description) {
         $('#modalDesc').textContent = decodeEntities(script.description);
-      }
-      if (script.image && hero && modalImg) {
-        hero.style.display = '';
-        modalImg.style.display = '';
-        modalImg.src = script.image;
       }
       if (!src && !script.description) {
         $('#modalDesc').textContent = 'No script source or description returned by ScriptBlox.';
       }
+    }).catch((error) => {
+      if (modalScript === script) console.error('Could not hydrate ScriptBlox script details.', error);
     });
   }
 }
-  
+
+function setModalHeroImage(imageUrl, hero, modalImg) {
+  if (!hero || !modalImg) return;
+  const src = normalizeScriptBloxImage(imageUrl);
+  modalImg.onerror = () => {
+    if (modalImg.src !== src) return;
+    modalImg.removeAttribute('src');
+    modalImg.style.display = 'none';
+    hero.style.display = 'none';
+  };
+  if (!src) {
+    modalImg.removeAttribute('src');
+    modalImg.style.display = 'none';
+    hero.style.display = 'none';
+    return;
+  }
+  hero.style.display = '';
+  modalImg.style.display = '';
+  modalImg.src = src;
+}
+
+function closeModal() {
+  const backdrop = document.getElementById('modalBackdrop');
+  backdrop.classList.remove('open');
+  backdrop.style.pointerEvents = '';
+  document.body.style.removeProperty('overflow');
+  modalScript = null;
+}
+
+const modalBackdrop = document.getElementById('modalBackdrop');
+document.getElementById('modalClose').addEventListener('click', closeModal);
+modalBackdrop.addEventListener('click', (event) => {
+  if (event.target === modalBackdrop) closeModal();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && modalBackdrop.classList.contains('open')) closeModal();
+});
+
 async function getScriptSource(script) {
   if (!script) return '';
   if (script.script) return script.script;
@@ -2967,15 +3015,12 @@ async function getScriptSource(script) {
       const res = await fetch(`${SB_API}/script/${encodeURIComponent(script.slug)}`);
       if (res.ok) {
         const data = await res.json();
-        const full = data?.script || data?.result?.script;
+        const full = data?.script || data?.result?.script || data?.result;
         if (full && typeof full === 'object') {
           script.script = full.script || '';
           if (!script.description && full.description) script.description = full.description;
-          if (!script.image && full.image) {
-            script.image = full.image.startsWith('http')
-              ? full.image
-              : `https://scriptblox.com${full.image.startsWith('/') ? '' : '/'}${full.image}`;
-          }
+          const image = getScriptBloxImage(full);
+          if (image) script.image = image;
           if (script.script) return script.script;
         }
       }
@@ -3034,11 +3079,24 @@ $('#modalCopyBtn').addEventListener('click', async function () {
 });
 $('#modalEditorBtn').addEventListener('click', async ()=>{
   if(!modalScript) return;
+  const script = modalScript;
+  const title = decodeEntities(script.title || 'Hub Script').replace(/[\r\n]+/g, ' ');
+  const name = title.slice(0,24);
+  let src = '';
+  let loadFailed = false;
   toast('Loading script...');
-  const src = await getScriptSource(modalScript);
-  newScript(decodeEntities(modalScript.title||'Hub Script').slice(0,24), src);
-  closeModal();
-  goPage('editor');
+  try {
+    src = await getScriptSource(script);
+  } catch (error) {
+    console.error('Could not load ScriptBlox source for the editor.', error);
+    loadFailed = true;
+  } finally {
+    const code = typeof src === 'string' && src ? src : `-- ${title}`;
+    newScript(name, code);
+    closeModal();
+    goPage('editor');
+    if (loadFailed) toast('Could not load script source; opened a placeholder in the editor.');
+  }
 });
 
 (() => {
